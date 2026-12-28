@@ -11,8 +11,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Select Xcode version
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '16.1'
+
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      - name: Prepare empty AppIcon for Asset Catalog
+        run: |
+          mkdir -p Lab7CoreML/Assets.xcassets/AppIcon.appiconset
+          cat << 'EOF' > Lab7CoreML/Assets.xcassets/AppIcon.appiconset/Contents.json
+          {
+            "images" : [],
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          EOF
 
       - name: Generate Xcode project
         run: xcodegen generate
@@ -24,6 +42,7 @@ jobs:
             -sdk iphonesimulator \
             -configuration Debug \
             -derivedDataPath build \
+            ASSETCATALOG_COMPILER_SKIP_APP_STORE_DEPLOYMENT=YES \
             build CODE_SIGNING_ALLOWED=NO
 
       - name: Boot Simulator and Install App
