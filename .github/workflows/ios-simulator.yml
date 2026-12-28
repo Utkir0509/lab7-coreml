@@ -1,0 +1,58 @@
+name: iOS Simulator Build and Screenshots
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild -project Lab7CoreML.xcodeproj \
+            -scheme Lab7CoreML \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -derivedDataPath build \
+            build CODE_SIGNING_ALLOWED=NO
+
+      - name: Boot Simulator and Install App
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -m1 "iPhone" | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          APP_PATH="build/Build/Products/Debug-iphonesimulator/Lab7CoreML.app"
+          xcrun simctl install "$UDID" "$APP_PATH"
+          echo "UDID=$UDID" >> $GITHUB_ENV
+
+      - name: Screenshot — beagle
+        run: |
+          xcrun simctl launch "$UDID" com.mospolytech.lab7coreml -autoTest dog
+          sleep 5
+          xcrun simctl io "$UDID" screenshot simulator_beagle.png
+
+      - name: Screenshot — flower
+        run: |
+          xcrun simctl terminate "$UDID" com.mospolytech.lab7coreml || true
+          xcrun simctl launch "$UDID" com.mospolytech.lab7coreml -autoTest flower
+          sleep 5
+          xcrun simctl io "$UDID" screenshot simulator_flower.png
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-screenshots
+          path: |
+            simulator_beagle.png
+            simulator_flower.png
